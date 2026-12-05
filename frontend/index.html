@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Painel de rastreabilidade de lotes registrado em blockchain." />
+    <title>Rastro | Controle de lotes</title>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Blockchain local · Hardhat</p>
+          <h1>Rastro de cada lote,<br /><em>do início à venda.</em></h1>
+          <p class="lead">Registre, acompanhe e audite cada etapa diretamente na blockchain.</p>
+        </div>
+        <div class="wallet-panel">
+          <span class="label">Carteira conectada</span>
+          <strong id="wallet-address">Não conectada</strong>
+          <button class="button primary" id="connect-wallet">Conectar MetaMask</button>
+        </div>
+      </section>
+
+      <section class="connection-card" aria-labelledby="connection-title">
+        <div>
+          <p class="eyebrow">Configuração</p>
+          <h2 id="connection-title">Contrato e rede</h2>
+          <p>Use a rede local Hardhat (Chain ID 31337) e informe o endereço publicado.</p>
+        </div>
+        <div class="address-field">
+          <label for="contract-address">Endereço do contrato</label>
+          <div class="input-action">
+            <input id="contract-address" type="text" autocomplete="off" placeholder="0x..." />
+            <button class="button secondary" id="save-address">Salvar</button>
+          </div>
+          <span class="hint" id="contract-state">Aguardando endereço do contrato.</span>
+        </div>
+      </section>
+
+      <section class="grid actions">
+        <article class="card register-card">
+          <div class="card-heading"><span class="step">01</span><div><p class="eyebrow">Administração</p><h2>Novo lote</h2></div></div>
+          <p class="card-intro">O cadastro cria o lote com status “Produzido”.</p>
+          <form id="register-form">
+            <label>Código do lote<input name="codigo" required maxlength="80" placeholder="Ex.: MED-2026-001" /></label>
+            <label>Produto<input name="alimento" required maxlength="100" placeholder="Ex.: Vacina influenza" /></label>
+            <label>Categoria<input name="categoria" required maxlength="80" placeholder="Ex.: Medicamento refrigerado" /></label>
+            <label>Origem<input name="origem" required maxlength="120" placeholder="Ex.: Laboratório São Paulo" /></label>
+            <div class="two-fields">
+              <label>Quantidade<input name="quantidade" required type="number" min="1" step="1" placeholder="Ex.: 500" /></label>
+              <label>Unidade<input name="unidadeQuantidade" required maxlength="30" placeholder="Ex.: doses" /></label>
+            </div>
+            <label>Condições de armazenamento<input name="condicoesArmazenamento" required maxlength="160" placeholder="Ex.: Entre 2 °C e 8 °C" /></label>
+            <div class="two-fields">
+              <label>Tempo máx. de armazenamento (horas)<input name="tempoMaximoArmazenamentoHoras" required type="number" min="1" step="1" placeholder="Ex.: 720" /></label>
+              <label>Data de validade (opcional)<input name="dataValidade" type="date" /></label>
+            </div>
+            <button class="button primary full" type="submit">Registrar na blockchain</button>
+          </form>
+        </article>
+
+        <article class="card advance-card">
+          <div class="card-heading"><span class="step">02</span><div><p class="eyebrow">Administração</p><h2>Avançar etapa</h2></div></div>
+          <p class="card-intro">Cada ação move o lote uma única etapa adiante.</p>
+          <form id="advance-form">
+            <label>Código do lote<input name="codigo" required maxlength="80" placeholder="MED-2026-001" /></label>
+            <label>Local atual<input name="local" required maxlength="120" placeholder="Ex.: Centro de distribuição Recife" /></label>
+            <label>Observação<input name="observacao" maxlength="240" placeholder="Ex.: Recebido sem avarias" /></label>
+            <button class="button ink full" type="submit">Confirmar próxima etapa</button>
+          </form>
+          <div class="stage-key" aria-label="Etapas possíveis"><span>Produzido</span><span>Transporte</span><span>Recebido</span><span>À venda</span></div>
+        </article>
+      </section>
+
+      <section class="operator-card">
+        <div><p class="eyebrow">Administração</p><h2>Operadores autorizados</h2><p>O administrador vincula um nome profissional a cada carteira. Assim, cada etapa registra quem fez a alteração.</p></div>
+        <form id="operator-form">
+          <label>Endereço da carteira<input name="operador" required maxlength="42" placeholder="0x..." /></label>
+          <label>Nome do responsável<input name="nome" required maxlength="100" placeholder="Ex.: Ana Silva — Logística" /></label>
+          <button class="button secondary" type="submit">Autorizar operador</button>
+        </form>
+      </section>
+
+      <section class="lookup">
+        <div class="lookup-title"><p class="eyebrow">Consulta pública</p><h2>Localizar um lote</h2></div>
+        <form id="lookup-form" class="lookup-form">
+          <label class="visually-hidden" for="lookup-code">Código do lote</label>
+          <input id="lookup-code" name="codigo" required maxlength="80" placeholder="Digite o código do lote" />
+          <button class="button primary" type="submit">Consultar</button>
+        </form>
+      </section>
+
+      <section id="lot-result" class="result hidden" aria-live="polite">
+        <div class="result-topline"><span>Resultado da consulta</span><code id="result-code"></code></div>
+        <div class="lot-summary">
+          <div><span>Produto</span><strong id="result-product">—</strong></div>
+          <div><span>Categoria</span><strong id="result-category">—</strong></div>
+          <div><span>Origem</span><strong id="result-origin">—</strong></div>
+          <div><span>Status atual</span><strong class="status-pill" id="result-status">—</strong></div>
+        </div>
+        <div class="storage-summary">
+          <div><span>Quantidade</span><strong id="result-quantity">—</strong></div>
+          <div><span>Armazenamento</span><strong id="result-storage">—</strong></div>
+          <div><span>Tempo máximo</span><strong id="result-storage-time">—</strong></div>
+          <div><span>Validade</span><strong id="result-expiration">—</strong></div>
+        </div>
+        <div class="timeline-wrap"><h3>Histórico auditável</h3><ol id="timeline" class="timeline"></ol></div>
+      </section>
+
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

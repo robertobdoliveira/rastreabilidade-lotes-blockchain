@@ -1,0 +1,50 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-ec6b8deb32acfd95a8016243c62e16032b4699ff",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.22.0"
+  },
+  "userSourceNameMap": {
+    "contracts/RastreabilidadeAlimentos.sol": "project/contracts/RastreabilidadeAlimentos.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": [],
+      "viaIR": true
+    },
+    "sources": {
+      "project/contracts/RastreabilidadeAlimentos.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\n/// @title Rastreabilidade de lotes com histórico de operadores e armazenamento\n/// @notice Exemplo educacional. Dados gravados na blockchain são públicos e imutáveis.\ncontract RastreabilidadeAlimentos {\n    address public administrador;\n\n    enum Status {\n        Produzido,\n        EmTransporte,\n        Recebido,\n        DisponivelVenda\n    }\n\n    /// @dev Dados estáveis do produto e suas regras de armazenamento.\n    struct Lote {\n        string codigo;\n        string alimento;\n        string categoria;\n        string origem;\n        uint256 quantidade;\n        string unidadeQuantidade;\n        string condicoesArmazenamento;\n        uint256 tempoMaximoArmazenamentoHoras;\n        uint256 dataValidade;\n        Status status;\n        bool existe;\n    }\n\n    /// @dev Cada item é uma trilha de auditoria imutável de uma alteração.\n    struct Etapa {\n        Status status;\n        address responsavel;\n        string nomeResponsavel;\n        string local;\n        string observacao;\n        uint256 horario;\n    }\n\n    mapping(bytes32 => Lote) private lotes;\n    mapping(bytes32 => Etapa[]) private historico;\n\n    /// @notice Endereços autorizados a registrar ou avançar lotes.\n    mapping(address => bool) public operadoresAutorizados;\n    /// @notice Nome profissional vinculado pelo administrador ao endereço do operador.\n    mapping(address => string) public nomesOperadores;\n\n    event EtapaRegistrada(\n        string codigo,\n        Status status,\n        address indexed responsavel,\n        string nomeResponsavel,\n        string local,\n        string observacao\n    );\n    event OperadorDefinido(address indexed operador, string nome, bool autorizado);\n\n    modifier somenteAdministrador() {\n        require(msg.sender == administrador, \"Somente administrador\");\n        _;\n    }\n\n    modifier somenteOperadorAutorizado() {\n        require(operadoresAutorizados[msg.sender], \"Operador nao autorizado\");\n        _;\n    }\n\n    constructor() {\n        administrador = msg.sender;\n        operadoresAutorizados[msg.sender] = true;\n        nomesOperadores[msg.sender] = \"Administrador\";\n        emit OperadorDefinido(msg.sender, \"Administrador\", true);\n    }\n\n    /// @notice Cria, atualiza ou revoga um operador que pode alterar a rastreabilidade.\n    /// @dev O nome fica vinculado ao endereço para evitar que ele seja informado livremente a cada etapa.\n    function definirOperador(\n        address operador,\n        string calldata nome,\n        bool autorizado\n    ) external somenteAdministrador {\n        require(operador != address(0), \"Endereco invalido\");\n        if (autorizado) {\n            require(bytes(nome).length > 0, \"Informe o nome do operador\");\n        }\n\n        operadoresAutorizados[operador] = autorizado;\n        nomesOperadores[operador] = nome;\n        emit OperadorDefinido(operador, nome, autorizado);\n    }\n\n    /// @notice Cadastra o lote e a etapa inicial, identificando o operador e a origem.\n    function registrarLote(\n        string calldata codigo,\n        string calldata alimento,\n        string calldata categoria,\n        string calldata origem,\n        uint256 quantidade,\n        string calldata unidadeQuantidade,\n        string calldata condicoesArmazenamento,\n        uint256 tempoMaximoArmazenamentoHoras,\n        uint256 dataValidade\n    ) external somenteOperadorAutorizado {\n        require(\n            bytes(codigo).length > 0 &&\n                bytes(alimento).length > 0 &&\n                bytes(categoria).length > 0 &&\n                bytes(origem).length > 0 &&\n                quantidade > 0 &&\n                bytes(unidadeQuantidade).length > 0 &&\n                bytes(condicoesArmazenamento).length > 0 &&\n                tempoMaximoArmazenamentoHoras > 0,\n            \"Preencha todos os campos obrigatorios\"\n        );\n\n        bytes32 id = keccak256(bytes(codigo));\n        require(!lotes[id].existe, \"Lote ja cadastrado\");\n\n        // Preencher campo a campo evita exceder a pilha do compilador quando o\n        // contrato recebe vários dados do lote em uma única chamada.\n        Lote storage lote = lotes[id];\n        lote.codigo = codigo;\n        lote.alimento = alimento;\n        lote.categoria = categoria;\n        lote.origem = origem;\n        lote.quantidade = quantidade;\n        lote.unidadeQuantidade = unidadeQuantidade;\n        lote.condicoesArmazenamento = condicoesArmazenamento;\n        lote.tempoMaximoArmazenamentoHoras = tempoMaximoArmazenamentoHoras;\n        lote.dataValidade = dataValidade;\n        lote.status = Status.Produzido;\n        lote.existe = true;\n\n        _registrarEtapa(id, codigo, Status.Produzido, origem, \"Lote cadastrado\");\n    }\n\n    /// @notice Move o lote uma única etapa e registra quem, onde e por que fez a mudança.\n    function avancarEtapa(\n        string calldata codigo,\n        string calldata local,\n        string calldata observacao\n    ) external somenteOperadorAutorizado {\n        require(bytes(local).length > 0, \"Informe o local da etapa\");\n\n        bytes32 id = keccak256(bytes(codigo));\n        require(lotes[id].existe, \"Lote inexistente\");\n\n        Lote storage lote = lotes[id];\n        if (lote.status == Status.Produzido) {\n            lote.status = Status.EmTransporte;\n        } else if (lote.status == Status.EmTransporte) {\n            lote.status = Status.Recebido;\n        } else if (lote.status == Status.Recebido) {\n            lote.status = Status.DisponivelVenda;\n        } else {\n            revert(\"Lote ja esta a venda\");\n        }\n\n        _registrarEtapa(id, codigo, lote.status, local, observacao);\n    }\n\n    function consultarLote(string calldata codigo) external view returns (Lote memory) {\n        bytes32 id = keccak256(bytes(codigo));\n        require(lotes[id].existe, \"Lote inexistente\");\n        return lotes[id];\n    }\n\n    function consultarQuantidadeEtapas(string calldata codigo) external view returns (uint256) {\n        bytes32 id = keccak256(bytes(codigo));\n        require(lotes[id].existe, \"Lote inexistente\");\n        return historico[id].length;\n    }\n\n    function consultarEtapa(\n        string calldata codigo,\n        uint256 indice\n    ) external view returns (Etapa memory) {\n        bytes32 id = keccak256(bytes(codigo));\n        require(lotes[id].existe, \"Lote inexistente\");\n        require(indice < historico[id].length, \"Etapa inexistente\");\n        return historico[id][indice];\n    }\n\n    function _registrarEtapa(\n        bytes32 id,\n        string calldata codigo,\n        Status status,\n        string calldata local,\n        string memory observacao\n    ) private {\n        string memory nomeResponsavel = nomesOperadores[msg.sender];\n        historico[id].push(\n            Etapa({\n                status: status,\n                responsavel: msg.sender,\n                nomeResponsavel: nomeResponsavel,\n                local: local,\n                observacao: observacao,\n                horario: block.timestamp\n            })\n        );\n        emit EtapaRegistrada(codigo, status, msg.sender, nomeResponsavel, local, observacao);\n    }\n}\n"
+      }
+    }
+  }
+}
