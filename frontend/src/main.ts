@@ -6,9 +6,11 @@ import {
   getAddress,
   http,
   isAddress,
+  type Abi,
   type Address,
 } from "viem";
 import "./style.css";
+import contractAbi from "./generated/RastreabilidadeAlimentos.abi.json" with { type: "json" };
 
 const localChain = defineChain({
   id: 31337,
@@ -17,16 +19,8 @@ const localChain = defineChain({
   rpcUrls: { default: { http: ["http://127.0.0.1:8545"] } },
 });
 
-const contractAbi = [
-  { type: "function", name: "administrador", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
-  { type: "function", name: "operadoresAutorizados", stateMutability: "view", inputs: [{ name: "", type: "address" }], outputs: [{ type: "bool" }] },
-  { type: "function", name: "definirOperador", stateMutability: "nonpayable", inputs: [{ name: "operador", type: "address" }, { name: "nome", type: "string" }, { name: "autorizado", type: "bool" }], outputs: [] },
-  { type: "function", name: "registrarLote", stateMutability: "nonpayable", inputs: [{ name: "codigo", type: "string" }, { name: "alimento", type: "string" }, { name: "categoria", type: "string" }, { name: "origem", type: "string" }, { name: "quantidade", type: "uint256" }, { name: "unidadeQuantidade", type: "string" }, { name: "condicoesArmazenamento", type: "string" }, { name: "tempoMaximoArmazenamentoHoras", type: "uint256" }, { name: "dataValidade", type: "uint256" }], outputs: [] },
-  { type: "function", name: "avancarEtapa", stateMutability: "nonpayable", inputs: [{ name: "codigo", type: "string" }, { name: "local", type: "string" }, { name: "observacao", type: "string" }], outputs: [] },
-  { type: "function", name: "consultarLote", stateMutability: "view", inputs: [{ name: "codigo", type: "string" }], outputs: [{ type: "tuple", components: [{ name: "codigo", type: "string" }, { name: "alimento", type: "string" }, { name: "categoria", type: "string" }, { name: "origem", type: "string" }, { name: "quantidade", type: "uint256" }, { name: "unidadeQuantidade", type: "string" }, { name: "condicoesArmazenamento", type: "string" }, { name: "tempoMaximoArmazenamentoHoras", type: "uint256" }, { name: "dataValidade", type: "uint256" }, { name: "status", type: "uint8" }, { name: "existe", type: "bool" }] }] },
-  { type: "function", name: "consultarQuantidadeEtapas", stateMutability: "view", inputs: [{ name: "codigo", type: "string" }], outputs: [{ type: "uint256" }] },
-  { type: "function", name: "consultarEtapa", stateMutability: "view", inputs: [{ name: "codigo", type: "string" }, { name: "indice", type: "uint256" }], outputs: [{ type: "tuple", components: [{ name: "status", type: "uint8" }, { name: "responsavel", type: "address" }, { name: "nomeResponsavel", type: "string" }, { name: "local", type: "string" }, { name: "observacao", type: "string" }, { name: "horario", type: "uint256" }] }] },
-] as const;
+// Gerado automaticamente do artefato do Hardhat pelo script generate-contract-abi.
+const abi = contractAbi as Abi;
 
 const STATUS = ["Produzido", "Em transporte", "Recebido", "Disponível para venda"];
 const publicClient = createPublicClient({ chain: localChain, transport: http() });
@@ -94,8 +88,8 @@ async function connectWallet() {
 
 async function updateAdministrator() {
   try {
-    const administrator = (await publicClient.readContract({ address: contractAddress(), abi: contractAbi, functionName: "administrador" })) as Address;
-    const isOperator = account && (await publicClient.readContract({ address: contractAddress(), abi: contractAbi, functionName: "operadoresAutorizados", args: [account] })) as boolean;
+    const administrator = (await publicClient.readContract({ address: contractAddress(), abi, functionName: "administrador" })) as Address;
+    const isOperator = account && (await publicClient.readContract({ address: contractAddress(), abi, functionName: "operadoresAutorizados", args: [account] })) as boolean;
     contractState.textContent = account && administrator.toLowerCase() === account.toLowerCase()
       ? "Carteira administradora conectada. Você pode gerenciar operadores e alterar lotes."
       : isOperator
@@ -107,7 +101,7 @@ async function updateAdministrator() {
 async function sendTransaction(functionName: "definirOperador" | "registrarLote" | "avancarEtapa", args: readonly unknown[]) {
   if (!window.ethereum || !account) throw new Error("Conecte sua carteira antes de enviar uma transação.");
   const walletClient = createWalletClient({ chain: localChain, transport: custom(window.ethereum) });
-  const hash = await walletClient.writeContract({ account, address: contractAddress(), abi: contractAbi, functionName, args: args as never });
+  const hash = await walletClient.writeContract({ account, address: contractAddress(), abi, functionName, args: args as never });
   setFeedback(`Transação enviada: ${shortAddress(hash)}. Aguardando confirmação…`, "info");
   await publicClient.waitForTransactionReceipt({ hash });
   setFeedback("Transação confirmada na blockchain local.", "success");
@@ -115,9 +109,9 @@ async function sendTransaction(functionName: "definirOperador" | "registrarLote"
 
 async function lookupLot(code: string) {
   const address = contractAddress();
-  const lot = (await publicClient.readContract({ address, abi: contractAbi, functionName: "consultarLote", args: [code] })) as { codigo: string; alimento: string; categoria: string; origem: string; quantidade: bigint; unidadeQuantidade: string; condicoesArmazenamento: string; tempoMaximoArmazenamentoHoras: bigint; dataValidade: bigint; status: number; existe: boolean };
-  const count = (await publicClient.readContract({ address, abi: contractAbi, functionName: "consultarQuantidadeEtapas", args: [code] })) as bigint;
-  const stages = await Promise.all(Array.from({ length: Number(count) }, (_, index) => publicClient.readContract({ address, abi: contractAbi, functionName: "consultarEtapa", args: [code, BigInt(index)] }) as Promise<{ status: number; responsavel: Address; nomeResponsavel: string; local: string; observacao: string; horario: bigint }>));
+  const lot = (await publicClient.readContract({ address, abi, functionName: "consultarLote", args: [code] })) as { codigo: string; alimento: string; categoria: string; origem: string; quantidade: bigint; unidadeQuantidade: string; condicoesArmazenamento: string; tempoMaximoArmazenamentoHoras: bigint; dataValidade: bigint; status: number; existe: boolean };
+  const count = (await publicClient.readContract({ address, abi, functionName: "consultarQuantidadeEtapas", args: [code] })) as bigint;
+  const stages = await Promise.all(Array.from({ length: Number(count) }, (_, index) => publicClient.readContract({ address, abi, functionName: "consultarEtapa", args: [code, BigInt(index)] }) as Promise<{ status: number; responsavel: Address; nomeResponsavel: string; local: string; observacao: string; horario: bigint }>));
   $("#result-code").textContent = lot.codigo;
   $("#result-product").textContent = lot.alimento;
   $("#result-category").textContent = lot.categoria;

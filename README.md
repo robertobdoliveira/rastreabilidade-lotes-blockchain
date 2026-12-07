@@ -49,9 +49,13 @@ O administrador pode autorizar outras carteiras pelo painel **Operadores autoriz
 ## Verificações e build
 
 ```powershell
-npx hardhat test
+npm run compile
+npm test
+npm run check:frontend
 npm run build:frontend
 ```
+
+O comando `npm run compile` produz o artefato do contrato (bytecode e ABI). Em seguida, `npm run generate:abi` extrai apenas a ABI desse artefato para o front-end. Os comandos `dev`, `check:frontend` e `build:frontend` executam essa sequência automaticamente; não edite a ABI do front manualmente.
 
 O diretório `ignition/modules/Counter.ts` e os testes de `Counter` são exemplos deixados pelo template do Hardhat; não fazem parte do fluxo de rastreabilidade.
 

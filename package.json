@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --config frontend/vite.config.ts",
-    "build:frontend": "vite build --config frontend/vite.config.ts",
-    "check:frontend": "tsc --noEmit --project frontend/tsconfig.json",
+    "compile": "hardhat build",
+    "generate:abi": "node scripts/generate-contract-abi.mjs",
+    "test": "hardhat test",
+    "dev": "npm run compile && npm run generate:abi && vite --host 127.0.0.1 --config frontend/vite.config.ts",
+    "build:frontend": "npm run compile && npm run generate:abi && vite build --config frontend/vite.config.ts",
+    "check:frontend": "npm run compile && npm run generate:abi && tsc --noEmit --project frontend/tsconfig.json",
     "preview:frontend": "vite preview --host 127.0.0.1 --config frontend/vite.config.ts"
   },
   "devDependencies": {

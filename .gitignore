@@ -4,6 +4,7 @@
 # Compilation output
 /dist
 /frontend/dist
+/frontend/src/generated
 
 # pnpm deploy output
 /bundle
